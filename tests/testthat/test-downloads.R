@@ -60,6 +60,43 @@ test_that("get_chrr_county_data works for multiple input types", {
   }
 })
 
+test_that("get_chrr_county_data prints full county list when county is not found", {
+  skip_on_cran()
+  skip_if_offline()
+
+  expect_error(
+    countyhealthR::get_chrr_county_data("MN", "Olm"),
+    "173 - YELLOW MEDICINE"
+  )
+
+  pkg_path <- getNamespaceInfo(asNamespace("countyhealthR"), "path")
+  load_expr <- if (file.exists(file.path(pkg_path, "Meta", "package.rds"))) {
+    sprintf("library(countyhealthR, lib.loc = %s)", deparse(dirname(pkg_path)))
+  } else {
+    skip_if_not_installed("pkgload")
+    sprintf("pkgload::load_all(%s, quiet = TRUE)", deparse(pkg_path))
+  }
+
+  tf <- tempfile(fileext = ".R")
+  on.exit(unlink(tf), add = TRUE)
+  writeLines(
+    c(load_expr, 'countyhealthR::get_chrr_county_data("MN", "Olm")'),
+    tf
+  )
+
+  rscript <- file.path(R.home("bin"), "Rscript")
+  out <- suppressWarnings(system2(
+    rscript,
+    shQuote(tf),
+    stdout = TRUE,
+    stderr = TRUE
+  ))
+  msg <- paste(out, collapse = "\n")
+
+  expect_match(msg, "103 - NICOLLET")
+  expect_match(msg, "173 - YELLOW MEDICINE")
+})
+
 # ---------------------------------------------
 # get_chrr_measure_data
 # ---------------------------------------------
